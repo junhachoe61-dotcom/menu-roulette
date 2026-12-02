@@ -1,0 +1,1124 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>오늘 뭐 먹지? 메뉴 룰렛</title>
+  <style>
+    /* =========================================
+       1. 기본 스타일 & 색상 변수
+       ========================================= */
+    :root {
+      --bg-color: #fffaf5;
+      --card-bg: #ffffff;
+      --text-main: #222222;
+      --text-sub: #666666;
+      --border-color: #ece6df;
+      --primary: #ff6b35;
+      --primary-hover: #e85a26;
+      --primary-light: #fff0e8;
+      --danger: #e5484d;
+      --shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
+      --radius: 16px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", sans-serif;
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 24px 16px 48px;
+    }
+
+    /* 화면 숨김 처리용 공통 클래스 */
+    .hidden {
+      display: none !important;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 960px;
+    }
+
+    /* =========================================
+       2. 상단 헤더
+       ========================================= */
+    .header {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+
+    .header h1 {
+      font-size: clamp(1.6rem, 4vw, 2.2rem);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+    }
+
+    .header p {
+      color: var(--text-sub);
+      font-size: 0.95rem;
+    }
+
+    /* =========================================
+       3. 첫 화면: 대분류 선택 카드
+       ========================================= */
+    .category-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 16px;
+      max-width: 680px;
+      margin: 0 auto;
+    }
+
+    .category-card {
+      background: var(--card-bg);
+      border: 2px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 28px 20px;
+      text-align: center;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+      transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      font-family: inherit;
+      color: inherit;
+    }
+
+    .category-card:hover {
+      transform: translateY(-4px);
+      border-color: var(--primary);
+      box-shadow: 0 14px 32px rgba(255, 107, 53, 0.14);
+    }
+
+    .category-card:active {
+      transform: translateY(0);
+    }
+
+    .category-emoji {
+      font-size: 2.8rem;
+      line-height: 1;
+    }
+
+    .category-name {
+      font-size: 1.3rem;
+      font-weight: 700;
+    }
+
+    .category-count {
+      font-size: 0.85rem;
+      color: var(--text-sub);
+      background: var(--bg-color);
+      padding: 4px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-color);
+    }
+
+    /* =========================================
+       4. 룰렛 화면 레이아웃
+       ========================================= */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 20px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .current-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--primary-light);
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 1.05rem;
+      padding: 8px 16px;
+      border-radius: 999px;
+    }
+
+    .btn-back {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 0.92rem;
+      font-weight: 600;
+      padding: 10px 16px;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-back:hover:not(:disabled) {
+      background: #f6f1eb;
+      border-color: #d6cdc4;
+    }
+
+    .btn-back:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .roulette-layout {
+      display: grid;
+      grid-template-columns: 1.1fr 0.9fr;
+      gap: 24px;
+      align-items: start;
+    }
+
+    .panel {
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius);
+      padding: 24px;
+      box-shadow: var(--shadow);
+    }
+
+    /* =========================================
+       5. 원형 룰렛 영역
+       ========================================= */
+    .wheel-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .wheel-wrapper {
+      position: relative;
+      width: 100%;
+      max-width: 380px;
+      aspect-ratio: 1 / 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* 12시 방향 고정 화살표(포인터) */
+    .wheel-pointer {
+      position: absolute;
+      top: -10px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 0;
+      height: 0;
+      border-left: 14px solid transparent;
+      border-right: 14px solid transparent;
+      border-top: 26px solid var(--primary);
+      filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.2));
+      z-index: 10;
+    }
+
+    #wheel-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      border-radius: 50%;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    }
+
+    .btn-spin {
+      width: 100%;
+      max-width: 300px;
+      padding: 15px 24px;
+      font-family: inherit;
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #ffffff;
+      background: var(--primary);
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, transform 0.1s ease;
+      box-shadow: 0 6px 16px rgba(255, 107, 53, 0.28);
+    }
+
+    .btn-spin:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+
+    .btn-spin:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn-spin:disabled {
+      background: #cccccc;
+      box-shadow: none;
+      cursor: not-allowed;
+    }
+
+    .spin-hint {
+      font-size: 0.85rem;
+      color: var(--text-sub);
+      text-align: center;
+      min-height: 20px;
+    }
+
+    /* =========================================
+       6. 메뉴 추가 / 삭제 관리 패널
+       ========================================= */
+    .menu-panel h2 {
+      font-size: 1.15rem;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .menu-count-badge {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text-sub);
+      background: var(--bg-color);
+      padding: 3px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--border-color);
+    }
+
+    .add-form {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .add-input {
+      flex: 1;
+      min-width: 0;
+      padding: 11px 14px;
+      font-family: inherit;
+      font-size: 0.95rem;
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .add-input:focus {
+      border-color: var(--primary);
+    }
+
+    .btn-add {
+      padding: 11px 18px;
+      font-family: inherit;
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: #ffffff;
+      background: var(--text-main);
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity 0.15s ease;
+    }
+
+    .btn-add:hover:not(:disabled) {
+      opacity: 0.85;
+    }
+
+    .btn-add:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .form-message {
+      font-size: 0.84rem;
+      color: var(--danger);
+      min-height: 20px;
+      margin-bottom: 10px;
+    }
+
+    .menu-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 340px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .menu-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      background: var(--bg-color);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      gap: 10px;
+    }
+
+    .menu-item-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .color-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .menu-item-name {
+      font-size: 0.96rem;
+      font-weight: 500;
+      word-break: break-all;
+    }
+
+    .btn-delete {
+      background: transparent;
+      border: none;
+      color: var(--text-sub);
+      font-size: 1.15rem;
+      line-height: 1;
+      padding: 6px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: color 0.15s ease, background-color 0.15s ease;
+    }
+
+    .btn-delete:hover:not(:disabled) {
+      color: var(--danger);
+      background: #fdecec;
+    }
+
+    .btn-delete:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .empty-list {
+      text-align: center;
+      padding: 32px 12px;
+      color: var(--text-sub);
+      font-size: 0.92rem;
+    }
+
+    /* =========================================
+       7. 당첨 결과 모달(팝업)
+       ========================================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.5);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+      backdrop-filter: blur(2px);
+    }
+
+    .modal-card {
+      background: var(--card-bg);
+      width: 100%;
+      max-width: 380px;
+      border-radius: 20px;
+      padding: 32px 24px 24px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.2);
+      animation: popIn 0.22s ease-out;
+    }
+
+    @keyframes popIn {
+      from {
+        opacity: 0;
+        transform: scale(0.9);
+      }
+      to {
+        opacity: 1;
+        transform: scale(1);
+      }
+    }
+
+    .modal-label {
+      display: inline-block;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--primary);
+      background: var(--primary-light);
+      padding: 5px 12px;
+      border-radius: 999px;
+      margin-bottom: 14px;
+    }
+
+    .modal-result-menu {
+      font-size: 2rem;
+      font-weight: 800;
+      margin-bottom: 8px;
+      word-break: keep-all;
+    }
+
+    .modal-sub {
+      color: var(--text-sub);
+      font-size: 0.92rem;
+      margin-bottom: 24px;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+    }
+
+    .modal-actions button {
+      flex: 1;
+      padding: 13px 16px;
+      font-family: inherit;
+      font-size: 0.98rem;
+      font-weight: 700;
+      border-radius: 12px;
+      cursor: pointer;
+      border: none;
+    }
+
+    .btn-retry {
+      background: var(--primary);
+      color: #ffffff;
+    }
+
+    .btn-retry:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-close {
+      background: #f1ede8;
+      color: var(--text-main);
+    }
+
+    .btn-close:hover {
+      background: #e5dfd8;
+    }
+
+    /* =========================================
+       8. 모바일 반응형 스타일 (화면 폭 768px 이하)
+       ========================================= */
+    @media (max-width: 768px) {
+      body {
+        padding: 18px 14px 36px;
+      }
+
+      .category-grid {
+        gap: 12px;
+      }
+
+      .category-card {
+        padding: 22px 14px;
+      }
+
+      .roulette-layout {
+        grid-template-columns: 1fr;
+      }
+
+      .panel {
+        padding: 18px;
+      }
+
+      .wheel-wrapper {
+        max-width: 310px;
+      }
+
+      .menu-list {
+        max-height: 260px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 상단 제목 영역 -->
+    <header class="header">
+      <h1>🍽️ 오늘 뭐 먹지?</h1>
+      <p>원하는 분류를 고르고 룰렛을 돌려 오늘의 메뉴를 정해보세요.</p>
+    </header>
+
+    <!-- [화면 1] 대분류 선택 화면 -->
+    <main id="category-view">
+      <div class="category-grid" id="category-grid">
+        <!-- 자바스크립트로 한식, 일식, 양식, 중식 카드가 들어갑니다 -->
+      </div>
+    </main>
+
+    <!-- [화면 2] 원형 룰렛 & 메뉴 관리 화면 -->
+    <section id="roulette-view" class="hidden">
+      <div class="top-bar">
+        <div class="current-badge" id="current-category-badge"></div>
+        <button type="button" class="btn-back" id="btn-back">← 처음으로 돌아가기</button>
+      </div>
+
+      <div class="roulette-layout">
+        <!-- 왼쪽/상단: 원형 돌림판 -->
+        <div class="panel wheel-panel">
+          <div class="wheel-wrapper">
+            <div class="wheel-pointer" aria-hidden="true"></div>
+            <canvas id="wheel-canvas"></canvas>
+          </div>
+          <button type="button" class="btn-spin" id="btn-spin">룰렛 돌리기!</button>
+          <p class="spin-hint" id="spin-hint"></p>
+        </div>
+
+        <!-- 오른쪽/하단: 메뉴 추가/삭제 -->
+        <div class="panel menu-panel">
+          <h2>
+            <span>메뉴 목록</span>
+            <span class="menu-count-badge" id="menu-count-badge">0개</span>
+          </h2>
+
+          <form class="add-form" id="add-form">
+            <input
+              type="text"
+              id="menu-input"
+              class="add-input"
+              placeholder="새 메뉴 입력 (예: 떡볶이)"
+              maxlength="20"
+              autocomplete="off"
+            />
+            <button type="submit" class="btn-add" id="btn-add">추가</button>
+          </form>
+          <p class="form-message" id="form-message" role="alert"></p>
+
+          <ul class="menu-list" id="menu-list">
+            <!-- 자바스크립트로 메뉴 목록이 들어갑니다 -->
+          </ul>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 당첨 결과 모달 -->
+  <div id="result-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="modal-result-menu">
+    <div class="modal-card">
+      <span class="modal-label" id="modal-category-label">오늘의 선택</span>
+      <div class="modal-result-menu" id="modal-result-menu">김치찌개</div>
+      <p class="modal-sub">오늘 식사는 이 메뉴로 정했어요!</p>
+      <div class="modal-actions">
+        <button type="button" class="btn-retry" id="btn-retry">다시 돌리기</button>
+        <button type="button" class="btn-close" id="btn-close">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /* =========================================================================
+       1. 기본 설정 및 초기 메뉴 데이터
+       ========================================================================= */
+    // localStorage에 저장할 때 사용할 고유 이름(키)입니다.
+    const STORAGE_KEY = "menu_roulette_data_v1";
+
+    // 한 분류에 등록할 수 있는 최대 메뉴 수 (돌림판 글자가 너무 작아지는 것을 방지)
+    const MAX_MENUS = 20;
+
+    // 4가지 대분류 정보
+    const CATEGORIES = [
+      { id: "korean", name: "한식", emoji: "🍚" },
+      { id: "japanese", name: "일식", emoji: "🍣" },
+      { id: "western", name: "양식", emoji: "🍝" },
+      { id: "chinese", name: "중식", emoji: "🥟" },
+    ];
+
+    // 처음 접속했을 때 각 대분류에 기본으로 들어있을 메뉴들
+    const DEFAULT_MENUS = {
+      korean: ["김치찌개", "제육볶음", "비빔밥", "된장찌개", "국밥", "삼겹살", "칼국수", "불고기"],
+      japanese: ["돈까스", "라멘", "초밥", "우동", "규동", "카레라이스"],
+      western: ["파스타", "피자", "햄버거", "스테이크", "리조또", "샌드위치"],
+      chinese: ["짜장면", "짬뽕", "탕수육", "마라탕", "볶음밥", "마파두부"],
+    };
+
+    // 룰렛 조각에 번갈아 칠할 색상 팔레트
+    const SLICE_COLORS = [
+      "#FF8A5B",
+      "#FFD166",
+      "#06D6A0",
+      "#4EA8DE",
+      "#B388EB",
+      "#F4978E",
+      "#80ED99",
+      "#F9C74F",
+    ];
+
+    // 조각 색상을 고를 때 첫 번째 조각(0번)과 마지막 조각의 색이 겹치지 않도록 보정합니다.
+    function getSliceColor(index, total) {
+      let colorIndex = index % SLICE_COLORS.length;
+      if (total > 1 && index === total - 1 && colorIndex === 0) {
+        colorIndex = 1;
+      }
+      return SLICE_COLORS[colorIndex];
+    }
+
+    /* =========================================================================
+       2. 앱 상태(State) & localStorage 불러오기/저장하기
+       ========================================================================= */
+    let menuData = loadMenuData(); // { korean: [...], japanese: [...], ... }
+    let currentCategoryId = null;  // 현재 선택된 대분류 id (없으면 첫 화면)
+    let currentRotation = 0;       // 현재 돌림판의 회전 각도 (라디안 단위)
+    let isSpinning = false;        // 돌림판이 회전 중인지 여부
+
+    // localStorage에서 저장된 메뉴 데이터를 읽어옵니다.
+    function loadMenuData() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          // 4개 대분류가 모두 배열 형태로 들어있는지 확인합니다.
+          const merged = {};
+          for (const cat of CATEGORIES) {
+            merged[cat.id] = Array.isArray(parsed[cat.id])
+              ? parsed[cat.id]
+              : [...DEFAULT_MENUS[cat.id]];
+          }
+          return merged;
+        }
+      } catch (error) {
+        // 저장된 데이터가 손상되었을 경우 기본값으로 안전하게 복구합니다.
+        console.warn("저장된 메뉴를 불러오지 못해 기본값을 사용합니다.", error);
+      }
+
+      // 처음 방문했다면 DEFAULT_MENUS를 복사해서 반환하고 저장합니다.
+      const initial = {};
+      for (const cat of CATEGORIES) {
+        initial[cat.id] = [...DEFAULT_MENUS[cat.id]];
+      }
+      saveMenuData(initial);
+      return initial;
+    }
+
+    // 변경된 메뉴 목록을 localStorage에 저장합니다.
+    function saveMenuData(data = menuData) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      } catch (error) {
+        console.warn("localStorage 저장에 실패했습니다.", error);
+      }
+    }
+
+    /* =========================================================================
+       3. HTML 요소(DOM) 가져오기
+       ========================================================================= */
+    const categoryView = document.getElementById("category-view");
+    const categoryGrid = document.getElementById("category-grid");
+    const rouletteView = document.getElementById("roulette-view");
+
+    const currentCategoryBadge = document.getElementById("current-category-badge");
+    const btnBack = document.getElementById("btn-back");
+
+    const canvas = document.getElementById("wheel-canvas");
+    const ctx = canvas.getContext("2d");
+    const btnSpin = document.getElementById("btn-spin");
+    const spinHint = document.getElementById("spin-hint");
+
+    const addForm = document.getElementById("add-form");
+    const menuInput = document.getElementById("menu-input");
+    const btnAdd = document.getElementById("btn-add");
+    const formMessage = document.getElementById("form-message");
+    const menuList = document.getElementById("menu-list");
+    const menuCountBadge = document.getElementById("menu-count-badge");
+
+    const resultModal = document.getElementById("result-modal");
+    const modalCategoryLabel = document.getElementById("modal-category-label");
+    const modalResultMenu = document.getElementById("modal-result-menu");
+    const btnRetry = document.getElementById("btn-retry");
+    const btnClose = document.getElementById("btn-close");
+
+    /* =========================================================================
+       4. 화면 전환 (대분류 화면 ↔ 룰렛 화면)
+       ========================================================================= */
+    // 첫 화면의 대분류 카드 4개를 그립니다.
+    function renderCategoryCards() {
+      categoryGrid.innerHTML = "";
+
+      CATEGORIES.forEach((cat) => {
+        const count = menuData[cat.id].length;
+        const card = document.createElement("button");
+        card.type = "button";
+        card.className = "category-card";
+        card.innerHTML = `
+          <span class="category-emoji">${cat.emoji}</span>
+          <span class="category-name">${cat.name}</span>
+          <span class="category-count">메뉴 ${count}개</span>
+        `;
+        card.addEventListener("click", () => openCategory(cat.id));
+        categoryGrid.appendChild(card);
+      });
+    }
+
+    // 대분류를 클릭했을 때 룰렛 화면으로 이동합니다.
+    function openCategory(categoryId) {
+      currentCategoryId = categoryId;
+      currentRotation = 0; // 돌림판 각도 초기화
+      formMessage.textContent = "";
+      menuInput.value = "";
+
+      const category = CATEGORIES.find((c) => c.id === categoryId);
+      currentCategoryBadge.textContent = `${category.emoji} ${category.name}`;
+
+      categoryView.classList.add("hidden");
+      rouletteView.classList.remove("hidden");
+
+      renderMenuList();
+      resizeAndDrawWheel();
+    }
+
+    // "처음으로 돌아가기" 버튼을 눌렀을 때 대분류 화면으로 돌아갑니다.
+    function goBackToCategories() {
+      if (isSpinning) return;
+      currentCategoryId = null;
+      rouletteView.classList.add("hidden");
+      categoryView.classList.remove("hidden");
+      renderCategoryCards(); // 메뉴 개수 변경사항 반영
+    }
+
+    /* =========================================================================
+       5. 원형 룰렛 그리기 & 회전 애니메이션
+       ========================================================================= */
+    // 화면 크기와 고해상도(레티나) 디스플레이에 맞춰 캔버스 크기를 맞춥니다.
+    function resizeAndDrawWheel() {
+      if (!currentCategoryId) return;
+
+      const wrapper = canvas.parentElement;
+      const size = wrapper.clientWidth;
+      if (size === 0) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = size * dpr;
+      canvas.height = size * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      drawWheel(size);
+    }
+
+    // 현재 메뉴 목록으로 원형 돌림판을 그립니다.
+    function drawWheel(size) {
+      const menus = menuData[currentCategoryId] || [];
+      const center = size / 2;
+      const radius = size / 2 - 4;
+
+      ctx.clearRect(0, 0, size, size);
+
+      // 메뉴가 하나도 없을 때 빈 원 안내 그리기
+      if (menus.length === 0) {
+        ctx.beginPath();
+        ctx.arc(center, center, radius, 0, Math.PI * 2);
+        ctx.fillStyle = "#f2ece4";
+        ctx.fill();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#dfd7cd";
+        ctx.stroke();
+
+        ctx.fillStyle = "#888888";
+        ctx.font = "bold 16px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("메뉴를 추가해 주세요", center, center);
+        return;
+      }
+
+      const sliceAngle = (Math.PI * 2) / menus.length;
+
+      // 각 메뉴 조각 그리기
+      menus.forEach((menuName, index) => {
+        const startAngle = currentRotation + index * sliceAngle;
+        const endAngle = startAngle + sliceAngle;
+
+        // 1) 부채꼴 채우기
+        ctx.beginPath();
+        ctx.moveTo(center, center);
+        ctx.arc(center, center, radius, startAngle, endAngle);
+        ctx.closePath();
+        ctx.fillStyle = getSliceColor(index, menus.length);
+        ctx.fill();
+
+        // 조각 사이 흰색 구분선
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#ffffff";
+        ctx.stroke();
+
+        // 2) 메뉴 글자 쓰기 (조각의 가운데 방향으로 회전시켜 배치)
+        ctx.save();
+        ctx.translate(center, center);
+        ctx.rotate(startAngle + sliceAngle / 2);
+
+        // 메뉴가 많아질수록 글자 크기를 조금씩 줄여 겹치지 않게 합니다.
+        const fontSize = menus.length > 12 ? 12 : menus.length > 8 ? 14 : 16;
+        ctx.font = `bold ${fontSize}px -apple-system, BlinkMacSystemFont, "Noto Sans KR", sans-serif`;
+        ctx.fillStyle = "#1f1f1f";
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+
+        // 이름이 너무 길면 말줄임(...) 처리
+        const label = menuName.length > 8 ? menuName.slice(0, 8) + "…" : menuName;
+        ctx.fillText(label, radius - 18, 0);
+        ctx.restore();
+      });
+
+      // 가운데 작은 흰색 원 (핀 느낌)
+      ctx.beginPath();
+      ctx.arc(center, center, 16, 0, Math.PI * 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#ece6df";
+      ctx.stroke();
+    }
+
+    // 12시 방향(-90도 = -PI/2) 포인터 아래에 어떤 메뉴가 있는지 계산합니다.
+    function getWinningIndex(menusCount) {
+      const sliceAngle = (Math.PI * 2) / menusCount;
+      const pointerAngle = -Math.PI / 2; // 12시 방향
+      // 포인터 각도에서 현재 회전 각도를 빼서 0 ~ 2PI 범위로 맞춥니다.
+      const twoPi = Math.PI * 2;
+      const relativeAngle = (((pointerAngle - currentRotation) % twoPi) + twoPi) % twoPi;
+      return Math.floor(relativeAngle / sliceAngle) % menusCount;
+    }
+
+    // 룰렛을 부드럽게 감속하며 회전시키는 함수
+    function spinWheel() {
+      const menus = menuData[currentCategoryId] || [];
+      if (isSpinning || menus.length < 2) return;
+
+      setSpinningState(true);
+
+      const startRotation = currentRotation;
+      // 5~8바퀴 + 랜덤 각도만큼 더 돌립니다.
+      const extraTurns = (5 + Math.random() * 3) * Math.PI * 2;
+      const randomOffset = Math.random() * Math.PI * 2;
+      let totalDelta = extraTurns + randomOffset;
+
+      // 포인터가 조각 경계선 바로 위에 애매하게 멈추지 않도록 살짝 안쪽으로 보정합니다.
+      const sliceAngle = (Math.PI * 2) / menus.length;
+      const pointerAngle = -Math.PI / 2;
+      const twoPi = Math.PI * 2;
+      const landingRel = (((pointerAngle - (startRotation + totalDelta)) % twoPi) + twoPi) % twoPi;
+      const remainder = landingRel % sliceAngle;
+      if (remainder < sliceAngle * 0.05 || remainder > sliceAngle * 0.95) {
+        totalDelta += sliceAngle * 0.1;
+      }
+
+      const duration = 3800; // 총 회전 시간 3.8초
+      const startTime = performance.now();
+
+      function animate(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+
+        // easeOutCubic: 처음엔 빠르게, 끝으로 갈수록 부드럽게 느려지는 공식
+        const eased = 1 - Math.pow(1 - progress, 3);
+        currentRotation = startRotation + totalDelta * eased;
+
+        const size = canvas.parentElement.clientWidth;
+        drawWheel(size);
+
+        if (progress < 1) {
+          requestAnimationFrame(animate);
+        } else {
+          // 각도가 무한히 커지지 않도록 0 ~ 2PI 사이 값으로 정리
+          currentRotation = currentRotation % (Math.PI * 2);
+          setSpinningState(false);
+
+          // 멈춘 위치의 메뉴를 찾아 결과 모달 띄우기
+          const winnerIndex = getWinningIndex(menus.length);
+          showResultModal(menus[winnerIndex]);
+        }
+      }
+
+      requestAnimationFrame(animate);
+    }
+
+    // 회전 중에는 실수로 버튼을 누르거나 메뉴를 수정하지 못하도록 잠급니다.
+    function setSpinningState(spinning) {
+      isSpinning = spinning;
+      btnBack.disabled = spinning;
+      btnAdd.disabled = spinning;
+      menuInput.disabled = spinning;
+      updateSpinButtonState();
+
+      // 삭제 버튼들도 함께 잠그거나 풉니다.
+      const deleteButtons = menuList.querySelectorAll(".btn-delete");
+      deleteButtons.forEach((btn) => {
+        btn.disabled = spinning;
+      });
+    }
+
+    // 메뉴 개수에 따라 "돌리기" 버튼 활성/비활성 상태를 갱신합니다.
+    function updateSpinButtonState() {
+      const menus = menuData[currentCategoryId] || [];
+      if (isSpinning) {
+        btnSpin.disabled = true;
+        btnSpin.textContent = "두구두구… 고르는 중!";
+        spinHint.textContent = "";
+      } else if (menus.length < 2) {
+        btnSpin.disabled = true;
+        btnSpin.textContent = "룰렛 돌리기!";
+        spinHint.textContent = "메뉴를 2개 이상 등록하면 룰렛을 돌릴 수 있어요.";
+      } else {
+        btnSpin.disabled = false;
+        btnSpin.textContent = "룰렛 돌리기!";
+        spinHint.textContent = `총 ${menus.length}개 메뉴 중 하나를 뽑습니다.`;
+      }
+    }
+
+    /* =========================================================================
+       6. 메뉴 목록 렌더링 & 추가 / 삭제
+       ========================================================================= */
+    function renderMenuList() {
+      const menus = menuData[currentCategoryId] || [];
+      menuCountBadge.textContent = `${menus.length}개`;
+      menuList.innerHTML = "";
+
+      if (menus.length === 0) {
+        const empty = document.createElement("li");
+        empty.className = "empty-list";
+        empty.textContent = "등록된 메뉴가 없습니다. 위 입력창에서 메뉴를 추가해 보세요!";
+        menuList.appendChild(empty);
+      } else {
+        menus.forEach((name, index) => {
+          const li = document.createElement("li");
+          li.className = "menu-item";
+
+          const left = document.createElement("div");
+          left.className = "menu-item-left";
+
+          const dot = document.createElement("span");
+          dot.className = "color-dot";
+          dot.style.backgroundColor = getSliceColor(index, menus.length);
+
+          const span = document.createElement("span");
+          span.className = "menu-item-name";
+          span.textContent = name; // innerHTML 대신 textContent를 사용해 XSS(보안 문제)를 방지합니다.
+
+          left.appendChild(dot);
+          left.appendChild(span);
+
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "btn-delete";
+          delBtn.textContent = "×";
+          delBtn.setAttribute("aria-label", `${name} 삭제`);
+          delBtn.addEventListener("click", () => deleteMenu(index));
+
+          li.appendChild(left);
+          li.appendChild(delBtn);
+          menuList.appendChild(li);
+        });
+      }
+
+      updateSpinButtonState();
+    }
+
+    // 메뉴 추가 처리
+    function handleAddMenu(event) {
+      event.preventDefault(); // form 전송 시 페이지 새로고침을 막습니다.
+      if (isSpinning || !currentCategoryId) return;
+
+      const newName = menuInput.value.trim();
+      const menus = menuData[currentCategoryId];
+
+      if (!newName) {
+        formMessage.textContent = "메뉴 이름을 입력해 주세요.";
+        menuInput.focus();
+        return;
+      }
+
+      if (menus.includes(newName)) {
+        formMessage.textContent = "이미 목록에 있는 메뉴입니다.";
+        menuInput.focus();
+        return;
+      }
+
+      if (menus.length >= MAX_MENUS) {
+        formMessage.textContent = `메뉴는 최대 ${MAX_MENUS}개까지 추가할 수 있어요.`;
+        return;
+      }
+
+      formMessage.textContent = "";
+      menus.push(newName);
+      saveMenuData();
+
+      menuInput.value = "";
+      menuInput.focus();
+
+      renderMenuList();
+      resizeAndDrawWheel();
+    }
+
+    // 메뉴 삭제 처리
+    function deleteMenu(index) {
+      if (isSpinning || !currentCategoryId) return;
+
+      menuData[currentCategoryId].splice(index, 1);
+      saveMenuData();
+      formMessage.textContent = "";
+
+      renderMenuList();
+      resizeAndDrawWheel();
+    }
+
+    /* =========================================================================
+       7. 결과 모달(팝업) 제어
+       ========================================================================= */
+    function showResultModal(menuName) {
+      const category = CATEGORIES.find((c) => c.id === currentCategoryId);
+      modalCategoryLabel.textContent = `${category.emoji} ${category.name} 당첨!`;
+      modalResultMenu.textContent = menuName;
+      resultModal.classList.remove("hidden");
+    }
+
+    function closeResultModal() {
+      resultModal.classList.add("hidden");
+    }
+
+    /* =========================================================================
+       8. 이벤트 연결 & 앱 시작
+       ========================================================================= */
+    btnBack.addEventListener("click", goBackToCategories);
+    btnSpin.addEventListener("click", spinWheel);
+    addForm.addEventListener("submit", handleAddMenu);
+
+    // 모달 버튼 이벤트
+    btnRetry.addEventListener("click", () => {
+      closeResultModal();
+      spinWheel();
+    });
+    btnClose.addEventListener("click", closeResultModal);
+
+    // 모달 바깥 어두운 배경을 클릭하거나 ESC 키를 누르면 닫히도록 합니다.
+    resultModal.addEventListener("click", (event) => {
+      if (event.target === resultModal) {
+        closeResultModal();
+      }
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && !resultModal.classList.contains("hidden")) {
+        closeResultModal();
+      }
+    });
+
+    // 창 크기가 바뀔 때(예: 모바일 가로/세로 회전) 룰렛 크기를 다시 맞춥니다.
+    window.addEventListener("resize", () => {
+      if (currentCategoryId) {
+        resizeAndDrawWheel();
+      }
+    });
+
+    // 처음 페이지가 열릴 때 대분류 카드 4개를 화면에 그립니다.
+    renderCategoryCards();
+  </script>
+</body>
+</html>
